@@ -7,7 +7,7 @@ from requests.auth import HTTPBasicAuth, HTTPDigestAuth
 from requests_oauthlib import OAuth1, OAuth2Session
 from jsonschema import validate, ValidationError
 from utils.logger import get_logger, log_api_request, log_api_response
-from utils.helpers import retry_on_failure
+from utils.common_helpers import RetryHelper
 
 class BaseAPI(ABC):
     """Base API class for all API endpoints"""
@@ -147,7 +147,7 @@ class BaseAPI(ABC):
         
         return url
     
-    @retry_on_failure(max_attempts=3, delay=1.0, exceptions=(requests.RequestException,))
+    @RetryHelper.retry_on_failure(max_attempts=3, delay=1.0, exceptions=(requests.RequestException,))
     def make_request(self, method: str, endpoint: str = None, 
                     path_params: Dict[str, Any] = None,
                     query_params: Dict[str, Any] = None,

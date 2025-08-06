@@ -9,10 +9,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.keys import Keys
 from selenium.common.exceptions import TimeoutException, NoSuchElementException
 from utils.logger import get_logger, log_step
-from utils.helpers import (
-    wait_for_element, wait_for_elements, safe_click, safe_send_keys,
-    take_screenshot, scroll_to_element, wait_for_page_load
-)
+from utils.web_helpers import WebElementHelper, WebPageHelper
 
 class BasePage(ABC):
     """Base page class for all web pages using Page Object Model"""
@@ -30,6 +27,8 @@ class BasePage(ABC):
         self.logger = get_logger(self.__class__.__name__)
         self.wait = WebDriverWait(driver, 10)
         self.actions = ActionChains(driver)
+        self.element_helper = WebElementHelper(driver)
+        self.page_helper = WebPageHelper(driver)
         
         # Common locators that might be used across pages
         self.LOADING_SPINNER = (By.CSS_SELECTOR, ".loading, .spinner, [data-testid='loading']")
@@ -77,7 +76,7 @@ class BasePage(ABC):
         Returns:
             bool: True if page loaded successfully
         """
-        return wait_for_page_load(self.driver, timeout)
+        return self.page_helper.wait_for_page_load(timeout)
     
     def is_page_loaded(self) -> bool:
         """
@@ -112,7 +111,7 @@ class BasePage(ABC):
         Returns:
             WebElement: Found element
         """
-        return wait_for_element(self.driver, locator, timeout, condition)
+        return self.element_helper.wait_for_element(locator, timeout, condition)
     
     def wait_for_elements(self, locator: Tuple[str, str], timeout: int = 10, min_count: int = 1) -> List[WebElement]:
         """
@@ -126,7 +125,7 @@ class BasePage(ABC):
         Returns:
             List[WebElement]: Found elements
         """
-        return wait_for_elements(self.driver, locator, timeout, min_count)
+        return self.element_helper.wait_for_elements(locator, timeout, min_count)
     
     def click_element(self, locator: Tuple[str, str], timeout: int = 10) -> bool:
         """
@@ -140,7 +139,7 @@ class BasePage(ABC):
             bool: True if click successful
         """
         log_step(f"Clicking element: {locator}")
-        return safe_click(self.driver, locator, timeout)
+        return self.element_helper.safe_click(locator, timeout)
     
     def send_keys_to_element(self, locator: Tuple[str, str], text: str, timeout: int = 10, clear_first: bool = True) -> bool:
         """
@@ -156,7 +155,7 @@ class BasePage(ABC):
             bool: True if successful
         """
         log_step(f"Sending keys to element: {locator}", {"text": text})
-        return safe_send_keys(self.driver, locator, text, timeout, clear_first)
+        return self.element_helper.safe_send_keys(locator, text, timeout, clear_first)
     
     def get_element_text(self, locator: Tuple[str, str], timeout: int = 10) -> Optional[str]:
         """
@@ -169,14 +168,7 @@ class BasePage(ABC):
         Returns:
             str: Element text or None
         """
-        try:
-            element = self.wait_for_element(locator, timeout, "visible")
-            text = element.text.strip()
-            self.logger.debug(f"Got text from {locator}: {text}")
-            return text
-        except Exception as e:
-            self.logger.error(f"Failed to get text from {locator}: {str(e)}")
-            return None
+        return self.element_helper.get_element_text(locator, timeout)
     
     def get_element_attribute(self, locator: Tuple[str, str], attribute: str, timeout: int = 10) -> Optional[str]:
         """
@@ -190,14 +182,7 @@ class BasePage(ABC):
         Returns:
             str: Attribute value or None
         """
-        try:
-            element = self.wait_for_element(locator, timeout, "presence")
-            value = element.get_attribute(attribute)
-            self.logger.debug(f"Got attribute {attribute} from {locator}: {value}")
-            return value
-        except Exception as e:
-            self.logger.error(f"Failed to get attribute {attribute} from {locator}: {str(e)}")
-            return None
+        return self.element_helper.get_element_attribute(locator, attribute, timeout)
     
     def is_element_present(self, locator: Tuple[str, str], timeout: int = 5) -> bool:
         """
@@ -210,11 +195,7 @@ class BasePage(ABC):
         Returns:
             bool: True if element present
         """
-        try:
-            self.wait_for_element(locator, timeout, "presence")
-            return True
-        except TimeoutException:
-            return False
+        return self.element_helper.is_element_present(locator, timeout)
     
     def is_element_visible(self, locator: Tuple[str, str], timeout: int = 5) -> bool:
         """
@@ -227,11 +208,7 @@ class BasePage(ABC):
         Returns:
             bool: True if element visible
         """
-        try:
-            self.wait_for_element(locator, timeout, "visible")
-            return True
-        except TimeoutException:
-            return False
+        return self.element_helper.is_element_visible(locator, timeout)
     
     def wait_for_element_to_disappear(self, locator: Tuple[str, str], timeout: int = 10) -> bool:
         """
@@ -244,11 +221,7 @@ class BasePage(ABC):
         Returns:
             bool: True if element disappeared
         """
-        try:
-            self.wait_for_element(locator, timeout, "invisible")
-            return True
-        except TimeoutException:
-            return False
+        return self.element_helper.wait_for_element_to_disappear(locator, timeout)
     
     def select_dropdown_by_text(self, locator: Tuple[str, str], text: str, timeout: int = 10) -> bool:
         """
@@ -364,7 +337,7 @@ class BasePage(ABC):
         Returns:
             bool: True if scroll successful
         """
-        return scroll_to_element(self.driver, locator)
+        return self.page_helper.scroll_to_element(locator)
     
     def take_screenshot(self, name: str = None) -> str:
         """
@@ -379,7 +352,7 @@ class BasePage(ABC):
         if name is None:
             name = f"{self.__class__.__name__}_screenshot"
         
-        return take_screenshot(self.driver, name)
+        return self.element_helper.take_screenshot(name)
     
     def refresh_page(self) -> 'BasePage':
         """

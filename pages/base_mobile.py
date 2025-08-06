@@ -9,9 +9,8 @@ from selenium.common.exceptions import TimeoutException, NoSuchElementException
 from appium.webdriver.common.touch_action import TouchAction
 from appium.webdriver.common.multi_action import MultiAction
 from utils.logger import get_logger, log_step
-from utils.helpers import (
-    take_screenshot, swipe_up, swipe_down, swipe_left, swipe_right
-)
+from utils.mobile_helpers import MobileElementHelper, MobileGestureHelper
+from utils.helpers import take_screenshot
 
 class BaseMobilePage(ABC):
     """Base mobile page class for all mobile pages using Page Object Model"""
@@ -27,6 +26,8 @@ class BaseMobilePage(ABC):
         self.logger = get_logger(self.__class__.__name__)
         self.wait = WebDriverWait(driver, 10)
         self.touch_action = TouchAction(driver)
+        self.element_helper = MobileElementHelper(driver)
+        self.gesture_helper = MobileGestureHelper(driver)
         
         # Get device dimensions with error handling
         try:
@@ -279,7 +280,7 @@ class BaseMobilePage(ABC):
             bool: True if swipe successful
         """
         try:
-            swipe_up(self.driver, duration)
+            self.gesture_helper.swipe_up(duration)
             return True
         except Exception as e:
             self.logger.error(f"Failed to swipe up: {str(e)}")
@@ -296,7 +297,7 @@ class BaseMobilePage(ABC):
             bool: True if swipe successful
         """
         try:
-            swipe_down(self.driver, duration)
+            self.gesture_helper.swipe_down(duration)
             return True
         except Exception as e:
             self.logger.error(f"Failed to swipe down: {str(e)}")
@@ -313,7 +314,7 @@ class BaseMobilePage(ABC):
             bool: True if swipe successful
         """
         try:
-            swipe_left(self.driver, duration)
+            self.gesture_helper.swipe_left(duration)
             return True
         except Exception as e:
             self.logger.error(f"Failed to swipe left: {str(e)}")
@@ -330,7 +331,7 @@ class BaseMobilePage(ABC):
             bool: True if swipe successful
         """
         try:
-            swipe_right(self.driver, duration)
+            self.gesture_helper.swipe_right(duration)
             return True
         except Exception as e:
             self.logger.error(f"Failed to swipe right: {str(e)}")

@@ -60,28 +60,33 @@ def test_config(request):
     config['mobile_platform'] = request.config.getoption("--platform")
     return config
 
+def _create_chrome_options(test_config):
+    """Create Chrome options based on configuration"""
+    chrome_options = Options()
+    if test_config['headless']:
+        chrome_options.add_argument('--headless')
+    chrome_options.add_argument('--no-sandbox')
+    chrome_options.add_argument('--disable-dev-shm-usage')
+    chrome_options.add_argument('--disable-gpu')
+    window_size = test_config['browser']['window_size']
+    chrome_options.add_argument(f"--window-size={window_size['width']},{window_size['height']}")
+    return chrome_options
+
 @pytest.fixture(scope="function")
 def web_driver(test_config):
     """Initialize web driver for web tests"""
     driver = None
     try:
         browser_name = test_config['browser_name']
-        headless = test_config['headless']
         
         if browser_name.lower() == 'chrome':
-            chrome_options = Options()
-            if headless:
-                chrome_options.add_argument('--headless')
-            chrome_options.add_argument('--no-sandbox')
-            chrome_options.add_argument('--disable-dev-shm-usage')
-            chrome_options.add_argument('--disable-gpu')
-            chrome_options.add_argument(f"--window-size={test_config['browser']['window_size']['width']},{test_config['browser']['window_size']['height']}")
-            
-            # Use system installed ChromeDriver
+            chrome_options = _create_chrome_options(test_config)
             driver = webdriver.Chrome(options=chrome_options)
         
-        driver.implicitly_wait(test_config['browser']['implicit_wait'])
-        driver.set_page_load_timeout(test_config['browser']['page_load_timeout'])
+        # Configure driver timeouts
+        browser_config = test_config['browser']
+        driver.implicitly_wait(browser_config['implicit_wait'])
+        driver.set_page_load_timeout(browser_config['page_load_timeout'])
         
         logger.info(f"Web driver initialized: {browser_name}")
         yield driver
@@ -94,6 +99,50 @@ def web_driver(test_config):
             driver.quit()
             logger.info("Web driver closed")
 
+def _get_mobile_platform(test_config, request):
+    """Get mobile platform from test parameters or configuration"""
+    if hasattr(request, 'param'):
+        return request.param
+    elif hasattr(request.node, 'callspec') and 'platform' in request.node.callspec.params:
+        return request.node.callspec.params['platform']
+    else:
+        return test_config.get('mobile_platform', test_config['mobile'].get('default_platform', 'android'))
+
+def _create_ios_options(mobile_config):
+    """Create iOS mobile options"""
+    options = XCUITestOptions()
+    options.platform_name = mobile_config['platform_name']
+    options.platform_version = mobile_config['platform_version']
+    options.device_name = mobile_config['device_name']
+    options.automation_name = mobile_config['automation_name']
+    options.no_reset = False
+    
+    # Set app or bundle_id
+    if 'app' in mobile_config:
+        options.app = mobile_config['app']
+    elif 'bundle_id' in mobile_config:
+        options.bundle_id = mobile_config['bundle_id']
+    
+    # iOS specific capabilities
+    ios_specific_caps = ['xcodeOrgId', 'xcodeSigningId', 'updatedWDABundleId', 'useNewWDA', 'wdaLocalPort']
+    for cap in ios_specific_caps:
+        if cap in mobile_config:
+            setattr(options, cap.replace('Id', '_id').replace('WDA', '_wda').lower(), mobile_config[cap])
+    
+    return options
+
+def _create_android_options(mobile_config):
+    """Create Android mobile options"""
+    options = UiAutomator2Options()
+    options.platform_name = mobile_config['platform_name']
+    options.platform_version = mobile_config['platform_version']
+    options.device_name = mobile_config['device_name']
+    options.app_package = mobile_config['app_package']
+    options.app_activity = mobile_config['app_activity']
+    options.automation_name = mobile_config['automation_name']
+    options.no_reset = False
+    return options
+
 @pytest.fixture(scope="function")
 def mobile_driver(test_config, request):
     """Initialize mobile driver for mobile tests"""
@@ -102,55 +151,15 @@ def mobile_driver(test_config, request):
     
     driver = None
     try:
-        # Get platform from test parameter if available, otherwise from command line
-        platform = None
-        if hasattr(request, 'param'):
-            platform = request.param
-        elif hasattr(request.node, 'callspec') and 'platform' in request.node.callspec.params:
-            platform = request.node.callspec.params['platform']
-        else:
-            platform = test_config.get('mobile_platform', test_config['mobile'].get('default_platform', 'android'))
+        platform = _get_mobile_platform(test_config, request)
         
-        # Get platform-specific configuration
+        # Get platform-specific configuration and create options
         if platform.lower() == 'ios':
             mobile_config = test_config['mobile']['ios']
-            
-            # Create XCUITestOptions for iOS
-            options = XCUITestOptions()
-            options.platform_name = mobile_config['platform_name']
-            options.platform_version = mobile_config['platform_version']
-            options.device_name = mobile_config['device_name']
-            if 'app' in mobile_config:
-                options.app = mobile_config['app']
-            elif 'bundle_id' in mobile_config:
-                options.bundle_id = mobile_config['bundle_id']
-            options.automation_name = mobile_config['automation_name']
-            options.no_reset = False
-            
-            # iOS specific capabilities
-            if 'xcodeOrgId' in mobile_config:
-                options.xcode_org_id = mobile_config['xcodeOrgId']
-            if 'xcodeSigningId' in mobile_config:
-                options.xcode_signing_id = mobile_config['xcodeSigningId']
-            if 'updatedWDABundleId' in mobile_config:
-                options.updated_wda_bundle_id = mobile_config['updatedWDABundleId']
-            if 'useNewWDA' in mobile_config:
-                options.use_new_wda = mobile_config['useNewWDA']
-            if 'wdaLocalPort' in mobile_config:
-                options.wda_local_port = mobile_config['wdaLocalPort']
-                
+            options = _create_ios_options(mobile_config)
         else:  # Default to Android
             mobile_config = test_config['mobile']['android']
-            
-            # Create UiAutomator2Options for Android
-            options = UiAutomator2Options()
-            options.platform_name = mobile_config['platform_name']
-            options.platform_version = mobile_config['platform_version']
-            options.device_name = mobile_config['device_name']
-            options.app_package = mobile_config['app_package']
-            options.app_activity = mobile_config['app_activity']
-            options.automation_name = mobile_config['automation_name']
-            options.no_reset = False
+            options = _create_android_options(mobile_config)
         
         # Add app path if provided
         env = test_config['current_env']
@@ -158,10 +167,7 @@ def mobile_driver(test_config, request):
         if app_path and os.path.exists(app_path):
             options.app = app_path
         
-        driver = appium_webdriver.Remote(
-            mobile_config['appium_server'],
-            options=options
-        )
+        driver = appium_webdriver.Remote(mobile_config['appium_server'], options=options)
         
         logger.info(f"Mobile driver initialized for {platform} platform")
         yield driver
@@ -194,25 +200,6 @@ def api_session(test_config):
     session.close()
     logger.info("API session closed")
 
-@pytest.hookimpl(tryfirst=True, hookwrapper=True)
-def pytest_runtest_makereport(item, call):
-    """Hook to capture test results for reporting"""
-    outcome = yield
-    rep = outcome.get_result()
-    
-    # Add extra information to the report
-    if rep.when == "call":
-        setattr(item, "rep_" + rep.when, rep)
-        
-        # Take screenshot on failure for web tests
-        if rep.failed and hasattr(item, 'funcargs'):
-            if 'web_driver' in item.funcargs:
-                driver = item.funcargs['web_driver']
-                _take_screenshot(driver, item.name)
-            elif 'mobile_driver' in item.funcargs:
-                driver = item.funcargs['mobile_driver']
-                _take_screenshot(driver, item.name)
-
 def _take_screenshot(driver, test_name):
     """Take screenshot on test failure"""
     try:
@@ -225,22 +212,41 @@ def _take_screenshot(driver, test_name):
     except Exception as e:
         logger.error(f"Failed to take screenshot: {str(e)}")
 
-# Configure pytest-html plugin
+@pytest.hookimpl(tryfirst=True, hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    """Hook to capture test results for reporting"""
+    outcome = yield
+    rep = outcome.get_result()
+    
+    # Add extra information to the report
+    if rep.when == "call":
+        setattr(item, "rep_" + rep.when, rep)
+        
+        # Take screenshot on failure for web/mobile tests
+        if rep.failed and hasattr(item, 'funcargs'):
+            for driver_type in ['web_driver', 'mobile_driver']:
+                if driver_type in item.funcargs:
+                    _take_screenshot(item.funcargs[driver_type], item.name)
+                    break
+
 def pytest_configure(config):
     """Configure pytest with custom settings"""
     # Create reports directory
-    os.makedirs("reports/html", exist_ok=True)
-    os.makedirs("reports/allure-results", exist_ok=True)
-    os.makedirs("logs", exist_ok=True)
-
-# Add custom markers
-def pytest_configure(config):
-    config.addinivalue_line("markers", "web: mark test as web test")
-    config.addinivalue_line("markers", "api: mark test as api test")
-    config.addinivalue_line("markers", "mobile: mark test as mobile test")
-    config.addinivalue_line("markers", "android: mark test as android platform test")
-    config.addinivalue_line("markers", "ios: mark test as ios platform test")
-    config.addinivalue_line("markers", "smoke: mark test as smoke test")
-    config.addinivalue_line("markers", "regression: mark test as regression test")
-    config.addinivalue_line("markers", "critical: mark test as critical test")
-    config.addinivalue_line("markers", "slow: mark test as slow running test")
+    directories = ["reports/html", "reports/allure-results", "logs"]
+    for directory in directories:
+        os.makedirs(directory, exist_ok=True)
+    
+    # Add custom markers
+    markers = [
+        "web: mark test as web test",
+        "api: mark test as api test", 
+        "mobile: mark test as mobile test",
+        "android: mark test as android platform test",
+        "ios: mark test as ios platform test",
+        "smoke: mark test as smoke test",
+        "regression: mark test as regression test",
+        "critical: mark test as critical test",
+        "slow: mark test as slow running test"
+    ]
+    for marker in markers:
+        config.addinivalue_line("markers", marker)
