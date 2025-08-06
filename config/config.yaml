@@ -1,0 +1,75 @@
+# Environment Configuration
+environments:
+  dev:
+    web_url: "https://www.saucedemo.com"
+    api_url: "https://jsonplaceholder.typicode.com"
+  staging:
+    web_url: "https://www.saucedemo.com"
+    api_url: "https://jsonplaceholder.typicode.com"
+  prod:
+    web_url: "https://www.saucedemo.com"
+    api_url: "https://jsonplaceholder.typicode.com"
+
+# Browser Configuration
+browser:
+  default: "chrome"
+  headless: false
+  implicit_wait: 10
+  page_load_timeout: 30
+  window_size:
+    width: 1920
+    height: 1080
+
+# Mobile Configuration
+mobile:
+  # Android Configuration
+  android:
+    platform_name: "Android"
+    platform_version: "14.0"
+    device_name: "R68T501K8KK"
+    app_package: "com.swaglabsmobileapp"
+    app_activity: ".MainActivity"
+    automation_name: "UiAutomator2"
+    appium_server: "http://localhost:4723"
+  
+  # iOS Configuration
+  ios:
+    platform_name: "iOS"
+    platform_version: "17.0"
+    device_name: "iPhone 15"
+    app: "/Users/wan/Downloads/App/SauceLabs.app"
+    automation_name: "XCUITest"
+    appium_server: "http://localhost:4724"
+  
+  # Default platform (can be 'android' or 'ios')
+  default_platform: "android"
+
+# API Configuration
+api:
+  timeout: 30
+  retry_count: 3
+  headers:
+    Content-Type: "application/json"
+    Accept: "application/json"
+
+# Test Data
+test_data:
+  users:
+    admin:
+      username: "admin@example.com"
+      password: "admin123"
+    user:
+      username: "user@example.com"
+      password: "user123"
+
+# Reporting
+reporting:
+  allure_results_dir: "reports/allure-results"
+  html_report_dir: "reports/html"
+  screenshots_dir: "reports/screenshots"
+
+# Logging
+logging:
+  level: "INFO"
+  format: "{time:YYYY-MM-DD HH:mm:ss} | {level} | {name}:{function}:{line} - {message}"
+  file_path: "logs/test.log"
